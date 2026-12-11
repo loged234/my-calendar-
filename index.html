@@ -1,1067 +1,797 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RosterSync — Work Calendar &amp; Task Dashboard (2026–2028)</title>
-  <style>
-    :root {
-      --bg-canvas: #f8fafc;
-      --bg-surface: #ffffff;
-      --border-hairline: #cbd5e1;
-      --text-main: #0f172a;
-      --text-muted: #475569;
-      --weekday-bg: #fb923c;
-      --weekday-border: #ea580c;
-      --weekday-text: #431407;
-      --lemon-bg: #e2ff70;
-      --lemon-border: #84cc16;
-      --lemon-text: #27400b;
-      --rest-bg: #e60039;
-      --rest-border: #ff1744;
-      --rest-text: #ffffff;
-      --hd-bg: #bae6fd;
-      --hd-border: #38bdf8;
-      --hd-text: #0c4a6e;
-    }
-
-    * { box-sizing: border-box; }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg-canvas);
-      color: var(--text-main);
-      line-height: 1.4;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .container {
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 12px;
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
-    }
-
-    @media (min-width: 1024px) {
-      .container {
-        grid-template-columns: 2fr 1fr;
-        align-items: start;
-        padding: 20px;
-      }
-    }
-
-    .card {
-      background: var(--bg-surface);
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      overflow-x: clip;
-    }
-
-    .toolbar {
-      padding: 12px 14px;
-      border-bottom: 1px solid #e2e8f0;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .toolbar-top {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .title-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-    }
-
-    .save-status {
-      font-size: 12px;
-      font-weight: 600;
-      color: #27400b;
-    }
-
-    .nav-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .nav-controls {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    button, select, input {
-      font-family: inherit;
-      font-size: 12px;
-    }
-
-    .btn {
-      min-height: 36px;
-      padding: 6px 12px;
-      border: 1px solid var(--border-hairline);
-      background: #f1f5f9;
-      color: var(--text-main);
-      font-weight: 600;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-
-    .btn:hover:not(:disabled) { background: #e2e8f0; }
-    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn-dark { background: #0f172a; color: #fff; border-color: #0f172a; }
-    .btn-dark:hover:not(:disabled) { background: #1e293b; }
-    .btn-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-
-    .picker-group {
-      display: inline-flex;
-      border: 1px solid var(--border-hairline);
-      border-radius: 8px;
-      overflow: hidden;
-      background: #f8fafc;
-    }
-
-    .picker-group select,
-    .picker-group button {
-      min-height: 36px;
-      border: 0;
-      background: transparent;
-      padding: 6px 8px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .picker-group select + select,
-    .picker-group button {
-      border-left: 1px solid var(--border-hairline);
-    }
-
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px 10px;
-      font-size: 11px;
-      color: var(--text-muted);
-      align-items: center;
-    }
-
-    .swatch {
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border-radius: 2px;
-      border: 1px solid;
-      vertical-align: middle;
-      margin-right: 3px;
-    }
-
-    /* Frozen Light-Orange Weekday Header + Mobile-Friendly 7-Column Grid */
-    .table-wrap {
-      width: 100%;
-      overflow-x: clip;
-    }
-
-    table.roster-grid {
-      width: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
-      table-layout: fixed;
-    }
-
-    table.roster-grid thead th {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: var(--weekday-bg);
-      color: var(--weekday-text);
-      border-bottom: 1px solid var(--weekday-border);
-      border-right: 1px solid var(--weekday-border);
-      padding: 9px 4px;
-      text-align: center;
-      font-size: 12px;
-      font-weight: 700;
-      box-shadow: 0 2px 4px rgba(124, 45, 18, 0.08);
-    }
-
-    table.roster-grid thead th:last-child {
-      border-right: 0;
-    }
-
-    table.roster-grid th.wk-col {
-      width: 58px;
-      background: #f8fafc;
-      border-bottom: 1px solid #e2e8f0;
-      border-right: 1px solid #e2e8f0;
-      font-size: 11px;
-      color: #475569;
-      text-align: center;
-      vertical-align: middle;
-    }
-
-    table.roster-grid thead th.wk-col {
-      background: var(--weekday-bg);
-      color: var(--weekday-text);
-      border-color: var(--weekday-border);
-    }
-
-    table.roster-grid td {
-      border-bottom: 1px solid #e2e8f0;
-      border-right: 1px solid #e2e8f0;
-      padding: 4px;
-      vertical-align: top;
-      background: #fff;
-    }
-
-    table.roster-grid td:last-child { border-right: 0; }
-
-    .day-cell {
-      min-height: 92px;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      padding: 6px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      cursor: pointer;
-      touch-action: manipulation;
-      -webkit-touch-callout: none;
-      user-select: none;
-      -webkit-user-select: none;
-      transition: transform 0.12s ease, background-color 0.12s ease;
-    }
-
-    .day-cell.holding {
-      transform: scale(0.97);
-      outline: 2px solid #0f172a;
-    }
-
-    .day-cell.out-month { opacity: 0.55; }
-    .day-cell.today-cell { box-shadow: inset 0 0 0 2px #0f172a; }
-
-    .cell-work {
-      background: var(--lemon-bg);
-      color: var(--lemon-text);
-      border-color: var(--lemon-border);
-    }
-
-    .cell-rest {
-      background: var(--rest-bg);
-      color: var(--rest-text);
-      border-color: var(--rest-border);
-      box-shadow: 0 0 10px rgba(255, 23, 68, 0.34);
-    }
-
-    .cell-hd {
-      background: var(--hd-bg);
-      color: var(--hd-text);
-      border-color: var(--hd-border);
-    }
-
-    .cell-prestart {
-      background: #f8fafc;
-      color: #94a3b8;
-      border-color: #e2e8f0;
-    }
-
-    .cell-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 2px;
-    }
-
-    .day-num {
-      font-weight: 700;
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      background: transparent;
-      border: 0;
-      color: inherit;
-      padding: 1px 3px;
-      cursor: pointer;
-    }
-
-    .tag {
-      font-size: 9px;
-      font-weight: 700;
-      padding: 1px 4px;
-      border-radius: 3px;
-      line-height: 1.2;
-      color: #fff;
-    }
-
-    .tag-today { background: #0f172a; }
-    .tag-start { background: #365314; }
-    .tag-hd { background: #0c4a6e; }
-
-    .cell-state {
-      font-size: 11px;
-      font-weight: 700;
-      margin: 2px 0;
-    }
-
-    .holiday-strip {
-      background: rgba(255, 255, 255, 0.92);
-      color: #0f172a;
-      border: 1px solid rgba(15, 23, 42, 0.14);
-      border-radius: 3px;
-      padding: 2px 4px;
-      font-size: 9px;
-      font-weight: 600;
-      margin-top: 2px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .staff-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: rgba(255, 255, 255, 0.88);
-      color: #0f172a;
-      border: 1px solid rgba(15, 23, 42, 0.12);
-      border-radius: 4px;
-      padding: 2px 4px;
-      font-size: 10px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      margin-top: 4px;
-    }
-
-    .staff-btn {
-      width: 18px;
-      height: 18px;
-      border: 0;
-      background: transparent;
-      font-weight: 700;
-      cursor: pointer;
-      border-radius: 3px;
-    }
-
-    .staff-btn:hover { background: rgba(15, 23, 42, 0.1); }
-
-    .inspector {
-      padding: 12px 14px;
-      background: #f1f5f9;
-      border-top: 1px solid #e2e8f0;
-      display: none;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .inspector.open { display: flex; }
-
-    .footer-bar {
-      padding: 10px 14px;
-      background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
-      font-size: 11px;
-      color: var(--text-muted);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .panel-pad { padding: 14px; }
-    .panel-pad h2 { margin: 0 0 8px; font-size: 16px; }
-
-    .task-form {
-      display: grid;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .task-form input, .task-form select {
-      padding: 7px 9px;
-      border: 1px solid var(--border-hairline);
-      border-radius: 8px;
-      background: #fff;
-    }
-
-    .task-list {
-      list-style: none;
-      padding: 0;
-      margin: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .task-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      font-size: 13px;
-    }
-
-    .task-item.done span { text-decoration: line-through; color: #94a3b8; }
-
-    /* Mobile Fit: Keep all 7 Sun–Sat columns visible without horizontal scrolling */
-    @media (max-width: 640px) {
-      .container { padding: 8px; }
-      table.roster-grid th.wk-col { display: none; }
-      table.roster-grid td { padding: 2px; }
-      .day-cell { min-height: 74px; padding: 4px 3px; border-radius: 5px; }
-      .day-num { font-size: 11px; padding: 0; }
-      .tag { font-size: 7px; padding: 1px 2px; }
-      .cell-state { font-size: 10px; }
-      .holiday-strip { font-size: 8px; padding: 1px 2px; }
-      .staff-bar { font-size: 9px; justify-content: center; padding: 1px 2px; }
-      .staff-btn { display: none; }
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>RosterSync WebView — December 2026</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --weekday-bg: #ffedd5;
+    --weekday-border: #fdba74;
+    --weekday-text: #7c2d12;
+    --rest-bg: #e60039;
+    --rest-border: #ff1744;
+    --rest-text: #ffffff;
+    --day-bg: #e2ff70;
+    --day-border: #84cc16;
+    --day-text: #27400b;
+    --hd-bg: #bae6fd;
+    --hd-border: #38bdf8;
+    --hd-text: #0c4a6e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .webview-shell {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 10px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (min-width: 1080px) {
+    .webview-shell { grid-template-columns: 8fr 4fr; padding: 16px; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow-x: clip;
+  }
+  .top-head {
+    padding: 12px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  h1 { margin: 0; font-size: 18px; }
+  .save-pill { font-size: 12px; font-weight: 600; color: #27400b; }
+  .frozen-nav {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(4px);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  button, select, input[type="number"], input[type="text"], input[type="date"] {
+    font: inherit;
+    font-size: 12px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: var(--text);
+    padding: 7px 10px;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button:hover:not(:disabled) { background: #f1f5f9; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-dark { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .btn-dark:hover:not(:disabled) { background: #1e293b; }
+  .legend {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    vertical-align: -1px;
+    margin-right: 4px;
+  }
+  .table-scroll { width: 100%; overflow-x: clip; }
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+  th, td {
+    border-right: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 5px 4px;
+    vertical-align: top;
+    font-size: 11px;
+    word-wrap: break-word;
+  }
+  th:last-child, td:last-child { border-right: 0; }
+  thead th {
+    position: sticky;
+    top: var(--nav-height, 54px);
+    z-index: 30;
+    background: var(--weekday-bg);
+    color: var(--weekday-text);
+    border-bottom: 1px solid var(--weekday-border);
+    border-right-color: var(--weekday-border);
+    font-weight: 700;
+    text-align: center;
+    padding: 9px 3px;
+    box-shadow: 0 2px 4px rgba(124, 45, 18, 0.08);
+  }
+  th.wk {
+    width: 50px;
+    background: #f8fafc;
+    color: var(--muted);
+    text-align: center;
+    vertical-align: middle;
+    font-size: 10px;
+  }
+  thead th.wk { background: var(--weekday-bg); color: var(--weekday-text); }
+  td[data-date] {
+    height: 82px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+  td.work { background: var(--day-bg); color: var(--day-text); }
+  td.rest { background: var(--rest-bg); color: var(--rest-text); box-shadow: inset 0 0 0 1px var(--rest-border); }
+  td.hd { background: var(--hd-bg); color: var(--hd-text); }
+  td.prestart { background: #f8fafc; color: #94a3b8; }
+  td.out-month { opacity: 0.56; }
+  td.today-cell { outline: 2px solid #0f172a; outline-offset: -2px; }
+  td.selected-cell { outline: 2px dashed #4338ca; outline-offset: -4px; }
+  .cell-top { display: flex; justify-content: space-between; align-items: center; gap: 2px; }
+  .tag { font-size: 8px; font-weight: 700; padding: 1px 4px; border-radius: 2px; }
+  .tag-today { background: #0f172a; color: #fff; }
+  .tag-start { background: #365314; color: #fff; }
+  .tag-hd { background: #0c4a6e; color: #fff; }
+  .state { font-weight: 700; margin-top: 3px; }
+  .staff { font-variant-numeric: tabular-nums; margin-top: 2px; font-size: 10px; }
+  .holiday {
+    margin-top: 3px;
+    background: rgba(255, 255, 255, 0.9);
+    color: #0f172a;
+    padding: 1px 4px;
+    border-radius: 2px;
+    font-weight: 600;
+    font-size: 9px;
+  }
+  .note { margin-top: 2px; font-size: 9px; opacity: 0.9; }
+  .inspector {
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    background: #f8fafc;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .side-wrap { display: grid; gap: 10px; }
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    background: #e2e8f0;
+    border-radius: 10px;
+  }
+  .tab-btn {
+    border: 0;
+    background: transparent;
+    color: #475569;
+    padding: 8px;
+    border-radius: 7px;
+  }
+  .tab-btn.active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+  .panel-pad { padding: 12px 14px; }
+  .eth-today-strip {
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .eth-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+  .eth-wd {
+    background: var(--weekday-bg);
+    border: 1px solid var(--weekday-border);
+    color: var(--weekday-text);
+    text-align: center;
+    padding: 5px 2px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .eth-wd small { display: block; font-size: 9px; font-weight: 500; }
+  .eth-cell {
+    min-height: 54px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .eth-cell.empty { background: #f8fafc; border-color: transparent; }
+  .eth-cell.eth-today { background: #fcd34d; border-color: #0f172a; box-shadow: inset 0 0 0 1px #0f172a; }
+  .eth-cell.eth-holiday { background: #eef2ff; border-color: #a5b4fc; color: #1e1b4b; }
+  .eth-cell.eth-today.eth-holiday { background: #fcd34d; border-color: #0f172a; }
+  .eth-day-num { font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .eth-hol-text { font-size: 8px; font-weight: 600; line-height: 1.15; margin-top: 2px; }
+  .eth-hol-list { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); display: grid; gap: 6px; font-size: 12px; }
+  .eth-hol-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+  }
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .task-item:last-child { border-bottom: 0; }
+  .task-done { text-decoration: line-through; color: #94a3b8; }
+  @media (max-width: 640px) {
+    th.wk { display: none; }
+    td[data-date] { height: 68px; }
+    th, td { padding: 4px 2px; font-size: 10px; }
+    .holiday { font-size: 8px; padding: 1px 2px; }
+  }
+</style>
 </head>
 <body>
-  <div class="container">
-    <!-- Work Calendar Section -->
-    <section class="card" aria-label="Work Calendar">
-      <div class="toolbar">
-        <div class="toolbar-top">
-          <div class="title-group">
-            <h1 id="monthTitle">November 2026</h1>
-            <span class="save-status" id="saveStatus">Auto-save ready</span>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <button type="button" class="btn" id="resetMonthBtn">Reset</button>
-            <button type="button" class="btn btn-dark" id="jumpStartBtn">Oct 27, 2026 Start</button>
-          </div>
-        </div>
-
-        <div class="nav-row">
-          <div class="nav-controls">
-            <button type="button" class="btn" id="prevBtn">&#8249; Prev</button>
-            <div class="picker-group">
-              <select id="monthSelect" aria-label="Month"></select>
-              <select id="yearSelect" aria-label="Year"></select>
-              <button type="button" id="todayBtn">Today</button>
-            </div>
-            <button type="button" class="btn" id="nextBtn">Next &#8250;</button>
-          </div>
-        </div>
-
-        <div class="legend">
-          <strong style="color:#0f172a;">Press &amp; hold cell to cycle (or click):</strong>
-          <span><span class="swatch" style="background:#e60039;border-color:#ff1744;"></span>1&times; Red Neon (Rest)</span>
-          <span>&middot;</span>
-          <span><span class="swatch" style="background:#e2ff70;border-color:#84cc16;"></span>2&times; Lemon (Day)</span>
-          <span>&middot;</span>
-          <span><span class="swatch" style="background:#bae6fd;border-color:#38bdf8;"></span>3&times; Water Blue (HD)</span>
-          <span>&middot;</span>
-          <span>&#9733; Today</span>
-          <span>&middot;</span>
-          <span>&#9873; Scottish Bank Holiday</span>
+  <div class="webview-shell">
+    <section class="card">
+      <div class="top-head">
+        <h1 id="calTitle">December 2026</h1>
+        <div class="nav-group">
+          <span class="save-pill" id="saveStatus">Auto-save ready</span>
+          <button type="button" id="resetMonthBtn">Reset Month</button>
         </div>
       </div>
 
-      <div class="table-wrap">
-        <table class="roster-grid">
+      <div class="frozen-nav" id="frozenNav">
+        <div class="nav-group">
+          <button type="button" id="prevMonthBtn">← Prev</button>
+          <select id="monthSelect" aria-label="Month"></select>
+          <select id="yearSelect" aria-label="Year"></select>
+          <button type="button" id="todayBtn">Today</button>
+          <button type="button" id="nextMonthBtn">Next →</button>
+        </div>
+        <button type="button" id="startBtn">Oct 27, 2026 Start</button>
+      </div>
+
+      <div class="legend">
+        <span><span class="swatch" style="background:#e60039;"></span>Rest (1× / Hold · Weekends default)</span>
+        <span><span class="swatch" style="background:#e2ff70;border:1px solid #84cc16;"></span>Day (2× / Hold)</span>
+        <span><span class="swatch" style="background:#bae6fd;border:1px solid #38bdf8;"></span>HD (3× / Hold)</span>
+      </div>
+
+      <div class="table-scroll">
+        <table>
           <thead>
             <tr>
-              <th class="wk-col">Shift<br><small>Sun&ndash;Sat</small></th>
-              <th>Sun</th>
-              <th>Mon</th>
-              <th>Tue</th>
-              <th>Wed</th>
-              <th>Thu</th>
-              <th>Fri</th>
-              <th>Sat</th>
+              <th class="wk">Shift</th>
+              <th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th>
             </tr>
           </thead>
-          <tbody id="calendarBody"></tbody>
+          <tbody id="calBody"></tbody>
         </table>
       </div>
 
-      <div class="inspector" id="dateInspector">
+      <div class="inspector">
         <div>
-          <strong id="inspectorDate"></strong>
-          <div id="inspectorHoliday" style="font-size:11px; color:#3730a3;"></div>
+          <strong id="selDateLabel">Select a date</strong>
+          <span id="selHolLabel" style="font-size:11px;color:#475569;margin-left:6px;"></span>
         </div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <button type="button" class="btn cell-rest" data-set-status="rest">Rest</button>
-          <button type="button" class="btn cell-work" data-set-status="work">Day</button>
-          <button type="button" class="btn cell-hd" data-set-status="hd">HD</button>
-          <button type="button" class="btn" id="inspMinus">-</button>
-          <span id="inspStaffCount" style="font-size:12px; font-weight:700;">0 staff</span>
-          <button type="button" class="btn" id="inspPlus">+</button>
-          <button type="button" class="btn" id="closeInspector">Close</button>
+        <div class="nav-group">
+          <button type="button" id="setRestBtn" style="background:#e60039;color:#fff;border-color:#ff1744;">Rest</button>
+          <button type="button" id="setDayBtn" style="background:#e2ff70;color:#27400b;border-color:#84cc16;">Day</button>
+          <button type="button" id="setHdBtn" style="background:#bae6fd;color:#0c4a6e;border-color:#38bdf8;">HD</button>
+          <input type="number" id="staffInput" min="0" max="500" style="width:66px;" aria-label="Working count" />
+          <input type="text" id="noteInput" placeholder="Note..." style="width:130px;" aria-label="Day note" />
         </div>
-      </div>
-
-      <div class="footer-bar">
-        <span id="holidayFooter"></span>
-        <span>Work starts Oct 27, 2026 &middot; Calendar through 2028 &middot; Always saves before exit</span>
       </div>
     </section>
 
-    <!-- Task Dashboard -->
-    <div style="display:flex; flex-direction:column; gap:16px;">
-      <section class="card panel-pad" aria-label="Task Management Dashboard">
-        <h2>Task Dashboard</h2>
-        <form class="task-form" id="taskForm">
-          <input type="text" id="taskTitle" placeholder="New task title..." required maxlength="160" />
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-            <input type="date" id="taskDate" min="2026-01-01" max="2028-12-31" />
-            <select id="taskPriority">
-              <option value="low">Low</option>
-              <option value="medium" selected>Medium</option>
-              <option value="high">High</option>
-            </select>
+    <aside class="side-wrap">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" id="tabTasksBtn">Tasks</button>
+        <button type="button" class="tab-btn" id="tabEthBtn">Ethiopian Calendar</button>
+      </div>
+
+      <div class="card panel-pad" id="tasksPanel">
+        <h2 style="margin:0 0 8px;font-size:16px;">Tasks</h2>
+        <form id="taskForm" style="display:grid;gap:6px;margin-bottom:10px;">
+          <input type="text" id="taskTitleInput" placeholder="New task title..." required />
+          <div style="display:flex;gap:6px;">
+            <input type="date" id="taskDateInput" min="2026-01-01" max="2028-12-31" style="flex:1;" />
+            <button type="submit" class="btn-dark">Add</button>
           </div>
-          <button type="submit" class="btn btn-dark">Add Task</button>
         </form>
-        <ul class="task-list" id="taskList"></ul>
-      </section>
-    </div>
+        <div id="taskList"></div>
+      </div>
+
+      <div class="card panel-pad" id="ethPanel" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <h2 style="margin:0;font-size:16px;" id="ethTitle">Ethiopian Calendar</h2>
+            <div style="font-size:11px;color:#475569;" id="ethSubTitle">13-Month Ethiopian Calendar</div>
+          </div>
+          <button type="button" id="ethTodayBtn" style="background:#fde68a;border-color:#f59e0b;">Today</button>
+        </div>
+
+        <div class="eth-today-strip" id="ethTodayStrip"></div>
+
+        <div class="nav-group" style="margin-top:10px;justify-content:space-between;">
+          <button type="button" id="ethPrevBtn">←</button>
+          <div class="nav-group">
+            <select id="ethMonthSelect" aria-label="Ethiopian month"></select>
+            <select id="ethYearSelect" aria-label="Ethiopian year"></select>
+          </div>
+          <button type="button" id="ethNextBtn">→</button>
+        </div>
+
+        <div class="eth-grid" id="ethGrid"></div>
+        <div class="eth-hol-list" id="ethHolList"></div>
+      </div>
+    </aside>
   </div>
 
   <script>
     (function () {
-      var STORAGE_KEY = 'rostersync_standalone_v3';
+      var SEED = {"entriesByDate":{"2027-01-03":{"ownerId":"local","date":"2027-01-03","status":"rest","employeeCount":0,"note":""}},"tasks":[],"scottishHolidays":{"2026-01-01":"New Year's Day","2026-01-02":"2nd January","2026-04-03":"Good Friday","2026-05-04":"Early May Bank Holiday","2026-05-25":"Spring Bank Holiday","2026-08-03":"Summer Bank Holiday","2026-11-30":"St Andrew's Day","2026-12-25":"Christmas Day","2026-12-28":"Boxing Day (Substitute)","2027-01-01":"New Year's Day","2027-01-04":"2nd January (Substitute)","2027-03-26":"Good Friday","2027-05-03":"Early May Bank Holiday","2027-05-31":"Spring Bank Holiday","2027-08-02":"Summer Bank Holiday","2027-11-30":"St Andrew's Day","2027-12-27":"Christmas Day (Substitute)","2027-12-28":"Boxing Day (Substitute)","2028-01-03":"New Year's Day (Substitute)","2028-01-04":"2nd January (Substitute)","2028-04-14":"Good Friday","2028-05-01":"Early May Bank Holiday","2028-05-29":"Spring Bank Holiday","2028-08-07":"Summer Bank Holiday","2028-11-30":"St Andrew's Day","2028-12-25":"Christmas Day","2028-12-26":"Boxing Day"},"islamicHolidays":{"2026-03-20":"Eid al-Fitr (est.)","2026-05-27":"Eid al-Adha / Arafa (est.)","2026-08-26":"Mawlid (est.)","2027-03-09":"Eid al-Fitr (est.)","2027-05-16":"Eid al-Adha / Arafa (est.)","2027-08-15":"Mawlid (est.)","2028-02-26":"Eid al-Fitr (est.)","2028-05-05":"Eid al-Adha / Arafa (est.)","2028-08-03":"Mawlid (est.)"},"initialYear":2026,"initialMonth":12};
+      var STORAGE_KEY = 'rostersync_webview_store_v1';
       var WORK_START_DATE = '2026-10-27';
-      var MIN_YEAR = 2026;
-      var MAX_YEAR = 2028;
-      var HOLD_CYCLE = ['rest', 'work', 'hd'];
-
-      var MONTH_NAMES = [
-        'January', 'February', 'March', 'April', 'May', 'June',
-        'July', 'August', 'September', 'October', 'November', 'December'
+      var MIN_YEAR = 2026, MAX_YEAR = 2028;
+      var MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      var ETH_MONTHS = [
+        { n: 1, en: 'Meskerem', am: 'መስከረም' }, { n: 2, en: 'Tikimt', am: 'ጥቅምት' },
+        { n: 3, en: 'Hidar', am: 'ኅዳር' }, { n: 4, en: 'Tahsas', am: 'ታኅሣሥ' },
+        { n: 5, en: 'Tir', am: 'ጥር' }, { n: 6, en: 'Yekatit', am: 'የካቲት' },
+        { n: 7, en: 'Megabit', am: 'መጋቢት' }, { n: 8, en: 'Miazia', am: 'ሚያዝያ' },
+        { n: 9, en: 'Ginbot', am: 'ግንቦት' }, { n: 10, en: 'Sene', am: 'ሰኔ' },
+        { n: 11, en: 'Hamle', am: 'ሐምሌ' }, { n: 12, en: 'Nehase', am: 'ነሐሴ' },
+        { n: 13, en: 'Pagume', am: 'ጳጉሜን' }
       ];
+      var ETH_WDS = [
+        { en: 'Sun', gz: 'እሑድ' }, { en: 'Mon', gz: 'ሰኞ' }, { en: 'Tue', gz: 'ማክሰኞ' },
+        { en: 'Wed', gz: 'ረቡዕ' }, { en: 'Thu', gz: 'ሐሙስ' }, { en: 'Fri', gz: 'ዓርብ' },
+        { en: 'Sat', gz: 'ቅዳሜ' }
+      ];
+      var CYCLE = ['rest', 'work', 'hd'];
 
-      var SCOTTISH_HOLIDAYS = {
-        '2026-01-01': "New Year's Day",
-        '2026-01-02': '2nd January',
-        '2026-04-03': 'Good Friday',
-        '2026-05-04': 'Early May Bank Holiday',
-        '2026-05-25': 'Spring Bank Holiday',
-        '2026-08-03': 'Summer Bank Holiday',
-        '2026-11-30': "St Andrew's Day",
-        '2026-12-25': 'Christmas Day',
-        '2026-12-28': 'Boxing Day (Sub)',
-        '2027-01-01': "New Year's Day",
-        '2027-01-04': '2nd January (Sub)',
-        '2027-03-26': 'Good Friday',
-        '2027-05-03': 'Early May Bank Holiday',
-        '2027-05-31': 'Spring Bank Holiday',
-        '2027-08-02': 'Summer Bank Holiday',
-        '2027-11-30': "St Andrew's Day",
-        '2027-12-27': 'Christmas Day (Sub)',
-        '2027-12-28': 'Boxing Day (Sub)',
-        '2028-01-03': "New Year's Day (Sub)",
-        '2028-01-04': '2nd January (Sub)',
-        '2028-04-14': 'Good Friday',
-        '2028-05-01': 'Early May Bank Holiday',
-        '2028-05-29': 'Spring Bank Holiday',
-        '2028-08-07': 'Summer Bank Holiday',
-        '2028-11-30': "St Andrew's Day",
-        '2028-12-25': 'Christmas Day',
-        '2028-12-26': 'Boxing Day'
-      };
+      var savedState = null;
+      try { savedState = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) {}
+      var entries = Object.assign({}, SEED.entriesByDate || {}, (savedState && savedState.entries) || {});
+      var tasks = (savedState && Array.isArray(savedState.tasks)) ? savedState.tasks : (SEED.tasks || []);
 
-      function loadState() {
-        try {
-          var raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) return JSON.parse(raw);
-        } catch (e) {}
-        return { entries: {}, tasks: [] };
+      function persist(msg) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: entries, tasks: tasks })); } catch (e) {}
+        document.getElementById('saveStatus').textContent = msg || 'Saved';
       }
 
-      var state = loadState();
-      if (!state.entries) state.entries = {};
-      if (!state.tasks) state.tasks = [];
+      function fmtIso(d) {
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+      function esc(s) {
+        return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      }
 
-      function saveStateSync(noticeText) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) {}
-        if (noticeText) {
-          document.getElementById('saveStatus').textContent = noticeText;
+      var todayIso = fmtIso(new Date());
+      var activeYear = SEED.initialYear || 2026;
+      var activeMonth = SEED.initialMonth || 10;
+      var selectedIso = todayIso >= '2026-01-01' && todayIso <= '2028-12-31' ? todayIso : WORK_START_DATE;
+
+      // Sticky offset measurement
+      var frozenNav = document.getElementById('frozenNav');
+      function syncNavHeight() {
+        if (frozenNav) {
+          document.documentElement.style.setProperty('--nav-height', Math.ceil(frozenNav.getBoundingClientRect().height) + 'px');
         }
       }
+      syncNavHeight();
+      window.addEventListener('resize', syncNavHeight);
 
-      function formatIso(d) {
-        var y = d.getFullYear();
-        var m = String(d.getMonth() + 1).padStart(2, '0');
-        var day = String(d.getDate()).padStart(2, '0');
-        return y + '-' + m + '-' + day;
+      var monthSel = document.getElementById('monthSelect');
+      var yearSel = document.getElementById('yearSelect');
+      MONTH_NAMES.forEach(function(m, i) {
+        var o = document.createElement('option'); o.value = String(i + 1); o.textContent = m; monthSel.appendChild(o);
+      });
+      for (var y = MIN_YEAR; y <= MAX_YEAR; y++) {
+        var o = document.createElement('option'); o.value = String(y); o.textContent = String(y); yearSel.appendChild(o);
       }
 
-      function clampYM(y, m) {
-        if (y < MIN_YEAR) return { year: MIN_YEAR, month: 1 };
-        if (y > MAX_YEAR) return { year: MAX_YEAR, month: 12 };
-        return { year: y, month: Math.min(12, Math.max(1, m)) };
+      function isWeekend(iso) {
+        var p = iso.split('-').map(Number);
+        var dow = new Date(p[0], p[1] - 1, p[2]).getDay();
+        return dow === 0 || dow === 6;
       }
 
-      var now = new Date();
-      var currentYM = clampYM(now.getFullYear(), now.getMonth() + 1);
-      var selectedDate = null;
+      function getStatus(iso) {
+        if (entries[iso] && entries[iso].status) return entries[iso].status;
+        if (isWeekend(iso)) return 'rest';
+        return iso >= WORK_START_DATE ? 'work' : 'prestart';
+      }
 
-      var tapCounts = {};
-      var tapTimers = {};
-      var pendingCommits = {};
-      var holdTimers = {};
-      var holdIntervals = {};
-      var holdFired = {};
-      var startPos = {};
-      var moved = {};
+      function updateEntry(iso, patch) {
+        var prev = entries[iso] || {};
+        entries[iso] = {
+          date: iso,
+          status: patch.status !== undefined ? patch.status : (prev.status || (isWeekend(iso) ? 'rest' : 'work')),
+          employeeCount: patch.employeeCount !== undefined ? patch.employeeCount : (prev.employeeCount || 0),
+          note: patch.note !== undefined ? patch.note : (prev.note || '')
+        };
+        persist('Saved · ' + entries[iso].status.toUpperCase());
+      }
 
+      var tapCounts = {}, tapTimers = {}, pendingCommits = {}, holdTimers = {}, holdIntervals = {}, holdFired = {}, startPos = {}, moved = {};
       function clearHold(iso) {
         if (holdTimers[iso]) { clearTimeout(holdTimers[iso]); delete holdTimers[iso]; }
         if (holdIntervals[iso]) { clearInterval(holdIntervals[iso]); delete holdIntervals[iso]; }
       }
-
-      function nextHoldStatus(curr) {
-        var idx = HOLD_CYCLE.indexOf(curr);
-        if (idx === -1) return 'rest';
-        return HOLD_CYCLE[(idx + 1) % HOLD_CYCLE.length];
-      }
-
-      function getVisualState(iso) {
-        var entry = state.entries[iso];
-        if (entry && entry.status) return entry.status;
-        return iso >= WORK_START_DATE ? 'work' : 'prestart';
-      }
-
-      function setDayStatus(iso, nextStatus) {
-        var prev = state.entries[iso] || { count: 0 };
-        state.entries[iso] = { status: nextStatus, count: prev.count || 0 };
-        var label = nextStatus === 'rest' ? 'Saved · Rest' : nextStatus === 'hd' ? 'Saved · HD' : 'Saved · Day';
-        saveStateSync(label);
-        renderCalendar();
-        if (selectedDate === iso) renderInspector();
-      }
-
-      function setStaffCount(iso, nextCount) {
-        var prev = state.entries[iso];
-        var status = prev && prev.status ? prev.status : (iso >= WORK_START_DATE ? 'work' : 'rest');
-        state.entries[iso] = { status: status, count: Math.max(0, Math.min(500, nextCount)) };
-        saveStateSync('Saved · Staff');
-        renderCalendar();
-        if (selectedDate === iso) renderInspector();
+      function nextCycle(curr) {
+        var i = CYCLE.indexOf(curr);
+        return i === -1 ? 'rest' : CYCLE[(i + 1) % CYCLE.length];
       }
 
       function renderCalendar() {
-        var y = currentYM.year;
-        var m = currentYM.month;
-        document.getElementById('monthTitle').textContent = MONTH_NAMES[m - 1] + ' ' + y;
-        document.getElementById('monthSelect').value = String(m);
-        document.getElementById('yearSelect').value = String(y);
-        document.getElementById('prevBtn').disabled = (y === MIN_YEAR && m === 1);
-        document.getElementById('nextBtn').disabled = (y === MAX_YEAR && m === 12);
+        document.getElementById('calTitle').textContent = MONTH_NAMES[activeMonth - 1] + ' ' + activeYear;
+        monthSel.value = String(activeMonth);
+        yearSel.value = String(activeYear);
+        document.getElementById('prevMonthBtn').disabled = activeYear === MIN_YEAR && activeMonth === 1;
+        document.getElementById('nextMonthBtn').disabled = activeYear === MAX_YEAR && activeMonth === 12;
 
-        var todayIso = formatIso(new Date());
-        var first = new Date(y, m - 1, 1);
-        var gridStart = new Date(y, m - 1, 1 - first.getDay());
-        var tbody = document.getElementById('calendarBody');
+        var tbody = document.getElementById('calBody');
         tbody.innerHTML = '';
+        var first = new Date(activeYear, activeMonth - 1, 1);
+        var gridStart = new Date(activeYear, activeMonth - 1, 1 - first.getDay());
 
-        var monthHolidays = [];
-
-        for (var wk = 0; wk < 6; wk++) {
+        for (var w = 0; w < 6; w++) {
           var tr = document.createElement('tr');
-          var wkTh = document.createElement('th');
-          wkTh.className = 'wk-col';
-          wkTh.innerHTML = 'Shift<br>Row ' + (wk + 1);
-          tr.appendChild(wkTh);
+          var wk = document.createElement('th'); wk.className = 'wk'; wk.textContent = 'Row ' + (w + 1); tr.appendChild(wk);
+          for (var d = 0; d < 7; d++) {
+            (function() {
+              var dt = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + w * 7 + d);
+              var iso = fmtIso(dt);
+              var inMonth = dt.getFullYear() === activeYear && dt.getMonth() === activeMonth - 1;
+              var st = getStatus(iso);
+              var cnt = (entries[iso] && entries[iso].employeeCount) || 0;
+              var note = (entries[iso] && entries[iso].note) || '';
+              var hol = SEED.scottishHolidays[iso];
 
-          for (var dow = 0; dow < 7; dow++) {
-            var d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + wk * 7 + dow);
-            var iso = formatIso(d);
-            var inMonth = (d.getFullYear() === y && d.getMonth() === m - 1);
-            var isToday = iso === todayIso;
-            var holiday = SCOTTISH_HOLIDAYS[iso] || null;
-            if (inMonth && holiday) {
-              monthHolidays.push(d.getDate() + ' ' + MONTH_NAMES[m - 1].slice(0, 3) + ' (' + holiday + ')');
-            }
+              var td = document.createElement('td');
+              td.setAttribute('data-date', iso);
+              td.className = st + (inMonth ? '' : ' out-month') + (iso === todayIso ? ' today-cell' : '') + (iso === selectedIso ? ' selected-cell' : '');
+              var badge = iso === todayIso ? '<span class="tag tag-today">TODAY</span>'
+                : iso === WORK_START_DATE ? '<span class="tag tag-start">START</span>'
+                : st === 'hd' ? '<span class="tag tag-hd">HD</span>' : '';
+              var lbl = st === 'rest' ? 'Rest' : st === 'hd' ? 'HD' : st === 'prestart' ? '—' : 'Day';
+              td.innerHTML =
+                '<div class="cell-top"><strong>' + dt.getDate() + '</strong>' + badge + '</div>' +
+                '<div class="state">' + lbl + '</div>' +
+                '<div class="staff">' + cnt + ' working</div>' +
+                (hol ? '<div class="holiday">⚑ ' + esc(hol) + '</div>' : '') +
+                (note ? '<div class="note">' + esc(note) + '</div>' : '');
 
-            var visual = getVisualState(iso);
-            var count = (state.entries[iso] && state.entries[iso].count) || 0;
-
-            var td = document.createElement('td');
-            var cell = document.createElement('div');
-            cell.className = 'day-cell ' +
-              (visual === 'rest' ? 'cell-rest' : visual === 'hd' ? 'cell-hd' : visual === 'prestart' ? 'cell-prestart' : 'cell-work') +
-              (inMonth ? '' : ' out-month') +
-              (isToday ? ' today-cell' : '');
-
-            var top = document.createElement('div');
-            top.className = 'cell-top';
-
-            var numBtn = document.createElement('button');
-            numBtn.type = 'button';
-            numBtn.className = 'day-num';
-            numBtn.textContent = String(d.getDate());
-            numBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-            numBtn.addEventListener('pointerup', function (e) { e.stopPropagation(); });
-            numBtn.addEventListener('click', (function (targetIso) {
-              return function (e) {
-                e.stopPropagation();
-                selectedDate = (selectedDate === targetIso ? null : targetIso);
-                renderInspector();
-              };
-            })(iso));
-            top.appendChild(numBtn);
-
-            if (isToday) {
-              var tSpan = document.createElement('span');
-              tSpan.className = 'tag tag-today';
-              tSpan.textContent = 'TODAY';
-              top.appendChild(tSpan);
-            } else if (iso === WORK_START_DATE) {
-              var sSpan = document.createElement('span');
-              sSpan.className = 'tag tag-start';
-              sSpan.textContent = 'START';
-              top.appendChild(sSpan);
-            } else if (visual === 'hd') {
-              var hSpan = document.createElement('span');
-              hSpan.className = 'tag tag-hd';
-              hSpan.textContent = 'HD';
-              top.appendChild(hSpan);
-            }
-            cell.appendChild(top);
-
-            var mid = document.createElement('div');
-            var stateEl = document.createElement('div');
-            stateEl.className = 'cell-state';
-            stateEl.textContent = visual === 'rest' ? 'Rest' : visual === 'hd' ? 'HD' : visual === 'prestart' ? '—' : 'Day';
-            mid.appendChild(stateEl);
-
-            if (holiday) {
-              var holEl = document.createElement('div');
-              holEl.className = 'holiday-strip';
-              holEl.title = 'Scottish Bank Holiday: ' + holiday;
-              holEl.textContent = '⚑ ' + holiday;
-              mid.appendChild(holEl);
-            }
-            cell.appendChild(mid);
-
-            var staffBar = document.createElement('div');
-            staffBar.className = 'staff-bar';
-            staffBar.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-            staffBar.addEventListener('pointerup', function (e) { e.stopPropagation(); });
-            staffBar.addEventListener('click', (function (targetIso) {
-              return function (e) {
-                e.stopPropagation();
-                selectedDate = targetIso;
-                renderInspector();
-              };
-            })(iso));
-
-            var minus = document.createElement('button');
-            minus.type = 'button';
-            minus.className = 'staff-btn';
-            minus.textContent = '-';
-            minus.addEventListener('click', (function (targetIso, curr) {
-              return function (e) { e.stopPropagation(); setStaffCount(targetIso, curr - 1); };
-            })(iso, count));
-
-            var countSpan = document.createElement('span');
-            countSpan.textContent = count + ' staff';
-
-            var plus = document.createElement('button');
-            plus.type = 'button';
-            plus.className = 'staff-btn';
-            plus.textContent = '+';
-            plus.addEventListener('click', (function (targetIso, curr) {
-              return function (e) { e.stopPropagation(); setStaffCount(targetIso, curr + 1); };
-            })(iso, count));
-
-            staffBar.appendChild(minus);
-            staffBar.appendChild(countSpan);
-            staffBar.appendChild(plus);
-            cell.appendChild(staffBar);
-
-            // Bind Press-and-Hold + Single/Double/Triple Click
-            (function (targetIso, cellEl) {
-              cellEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-              cellEl.addEventListener('pointerdown', function (e) {
+              td.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+              td.addEventListener('pointerdown', function(e) {
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
-                clearHold(targetIso);
-                holdFired[targetIso] = false;
-                moved[targetIso] = false;
-                startPos[targetIso] = { x: e.clientX, y: e.clientY };
-
-                holdTimers[targetIso] = setTimeout(function () {
-                  delete holdTimers[targetIso];
-                  if (moved[targetIso]) return;
-                  if (tapTimers[targetIso]) { clearTimeout(tapTimers[targetIso]); delete tapTimers[targetIso]; }
-                  delete pendingCommits[targetIso];
-                  tapCounts[targetIso] = 0;
-                  holdFired[targetIso] = true;
-                  var active = nextHoldStatus(getVisualState(targetIso));
-                  setDayStatus(targetIso, active);
-                  holdIntervals[targetIso] = setInterval(function () {
-                    active = nextHoldStatus(active);
-                    setDayStatus(targetIso, active);
+                selectedIso = iso;
+                clearHold(iso); holdFired[iso] = false; moved[iso] = false;
+                startPos[iso] = { x: e.clientX, y: e.clientY };
+                holdTimers[iso] = setTimeout(function() {
+                  delete holdTimers[iso];
+                  if (moved[iso]) return;
+                  if (tapTimers[iso]) { clearTimeout(tapTimers[iso]); delete tapTimers[iso]; }
+                  delete pendingCommits[iso]; tapCounts[iso] = 0; holdFired[iso] = true;
+                  var cur = nextCycle(getStatus(iso));
+                  updateEntry(iso, { status: cur }); renderCalendar();
+                  holdIntervals[iso] = setInterval(function() {
+                    cur = nextCycle(cur); updateEntry(iso, { status: cur }); renderCalendar();
                   }, 550);
                 }, 380);
               });
-
-              cellEl.addEventListener('pointermove', function (e) {
-                var s = startPos[targetIso];
-                if (!s) return;
-                if (Math.abs(e.clientX - s.x) > 12 || Math.abs(e.clientY - s.y) > 12) {
-                  moved[targetIso] = true;
-                  clearHold(targetIso);
-                }
+              td.addEventListener('pointermove', function(e) {
+                var s = startPos[iso]; if (!s) return;
+                if (Math.abs(e.clientX - s.x) > 12 || Math.abs(e.clientY - s.y) > 12) { moved[iso] = true; clearHold(iso); }
               });
-
-              cellEl.addEventListener('pointercancel', function () {
-                clearHold(targetIso);
-                holdFired[targetIso] = false;
-              });
-
-              cellEl.addEventListener('pointerleave', function () {
-                clearHold(targetIso);
-              });
-
-              cellEl.addEventListener('pointerup', function (e) {
+              td.addEventListener('pointercancel', function() { clearHold(iso); holdFired[iso] = false; });
+              td.addEventListener('pointerleave', function() { clearHold(iso); });
+              td.addEventListener('pointerup', function(e) {
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
-                clearHold(targetIso);
-                if (holdFired[targetIso]) { holdFired[targetIso] = false; return; }
-                if (moved[targetIso]) { moved[targetIso] = false; return; }
-
-                var nextCount = (tapCounts[targetIso] || 0) + 1;
-                tapCounts[targetIso] = nextCount;
-                if (tapTimers[targetIso]) {
-                  clearTimeout(tapTimers[targetIso]);
-                  delete tapTimers[targetIso];
+                clearHold(iso);
+                if (holdFired[iso]) { holdFired[iso] = false; return; }
+                if (moved[iso]) { moved[iso] = false; return; }
+                var c = (tapCounts[iso] || 0) + 1; tapCounts[iso] = c;
+                if (tapTimers[iso]) { clearTimeout(tapTimers[iso]); delete tapTimers[iso]; }
+                if (c >= 3) {
+                  tapCounts[iso] = 0; delete pendingCommits[iso];
+                  updateEntry(iso, { status: 'hd' }); renderCalendar(); return;
                 }
-                if (nextCount >= 3) {
-                  tapCounts[targetIso] = 0;
-                  delete pendingCommits[targetIso];
-                  setDayStatus(targetIso, 'hd');
-                  return;
-                }
-                var target = nextCount === 2 ? 'work' : 'rest';
-                pendingCommits[targetIso] = target;
-                tapTimers[targetIso] = setTimeout(function () {
-                  delete tapTimers[targetIso];
-                  delete pendingCommits[targetIso];
-                  tapCounts[targetIso] = 0;
-                  setDayStatus(targetIso, target);
+                var target = c === 2 ? 'work' : 'rest';
+                pendingCommits[iso] = target;
+                tapTimers[iso] = setTimeout(function() {
+                  delete tapTimers[iso]; delete pendingCommits[iso]; tapCounts[iso] = 0;
+                  updateEntry(iso, { status: target }); renderCalendar();
                 }, 300);
               });
-            })(iso, cell);
 
-            td.appendChild(cell);
-            tr.appendChild(td);
+              tr.appendChild(td);
+            })();
           }
           tbody.appendChild(tr);
         }
 
-        document.getElementById('holidayFooter').textContent = monthHolidays.length
-          ? 'Scottish Bank Holidays: ' + monthHolidays.join(' · ')
-          : 'No Scottish bank holidays in ' + MONTH_NAMES[m - 1] + ' ' + y + '.';
+        document.getElementById('selDateLabel').textContent = selectedIso;
+        document.getElementById('selHolLabel').textContent = SEED.scottishHolidays[selectedIso] ? '⚑ ' + SEED.scottishHolidays[selectedIso] : '';
+        document.getElementById('staffInput').value = String((entries[selectedIso] && entries[selectedIso].employeeCount) || 0);
+        document.getElementById('noteInput').value = (entries[selectedIso] && entries[selectedIso].note) || '';
+        syncNavHeight();
       }
 
-      function renderInspector() {
-        var box = document.getElementById('dateInspector');
-        if (!selectedDate) {
-          box.classList.remove('open');
-          return;
-        }
-        box.classList.add('open');
-        document.getElementById('inspectorDate').textContent = selectedDate +
-          (selectedDate === WORK_START_DATE ? ' (Work Start Date)' : '');
-        document.getElementById('inspectorHoliday').textContent =
-          SCOTTISH_HOLIDAYS[selectedDate] ? 'Scottish Bank Holiday: ' + SCOTTISH_HOLIDAYS[selectedDate] : '';
-        var count = (state.entries[selectedDate] && state.entries[selectedDate].count) || 0;
-        document.getElementById('inspStaffCount').textContent = count + ' staff';
+      function shiftMon(delta) {
+        var tot = activeYear * 12 + (activeMonth - 1) + delta;
+        var ny = Math.floor(tot / 12), nm = (tot % 12) + 1;
+        if (ny < MIN_YEAR) { ny = MIN_YEAR; nm = 1; }
+        if (ny > MAX_YEAR) { ny = MAX_YEAR; nm = 12; }
+        activeYear = ny; activeMonth = nm; renderCalendar();
       }
+      document.getElementById('prevMonthBtn').addEventListener('click', function() { shiftMon(-1); });
+      document.getElementById('nextMonthBtn').addEventListener('click', function() { shiftMon(1); });
+      monthSel.addEventListener('change', function() { activeMonth = Number(monthSel.value); renderCalendar(); });
+      yearSel.addEventListener('change', function() { activeYear = Number(yearSel.value); renderCalendar(); });
+      document.getElementById('todayBtn').addEventListener('click', function() {
+        var now = new Date();
+        activeYear = Math.min(MAX_YEAR, Math.max(MIN_YEAR, now.getFullYear()));
+        activeMonth = now.getFullYear() >= MIN_YEAR && now.getFullYear() <= MAX_YEAR ? now.getMonth() + 1 : 10;
+        selectedIso = todayIso >= '2026-01-01' && todayIso <= '2028-12-31' ? todayIso : WORK_START_DATE;
+        renderCalendar();
+      });
+      document.getElementById('startBtn').addEventListener('click', function() {
+        activeYear = 2026; activeMonth = 10; selectedIso = WORK_START_DATE; renderCalendar();
+      });
+      document.getElementById('resetMonthBtn').addEventListener('click', function() {
+        var prefix = activeYear + '-' + String(activeMonth).padStart(2, '0');
+        Object.keys(entries).forEach(function(k) { if (k.indexOf(prefix) === 0) delete entries[k]; });
+        persist('Saved · Month reset'); renderCalendar();
+      });
+      document.getElementById('setRestBtn').addEventListener('click', function() { updateEntry(selectedIso, { status: 'rest' }); renderCalendar(); });
+      document.getElementById('setDayBtn').addEventListener('click', function() { updateEntry(selectedIso, { status: 'work' }); renderCalendar(); });
+      document.getElementById('setHdBtn').addEventListener('click', function() { updateEntry(selectedIso, { status: 'hd' }); renderCalendar(); });
+      document.getElementById('staffInput').addEventListener('change', function(e) {
+        updateEntry(selectedIso, { employeeCount: Math.max(0, parseInt(e.target.value || '0', 10) || 0) }); renderCalendar();
+      });
+      document.getElementById('noteInput').addEventListener('change', function(e) {
+        updateEntry(selectedIso, { note: e.target.value.trim() }); renderCalendar();
+      });
 
+      // Tasks
       function renderTasks() {
-        var ul = document.getElementById('taskList');
-        ul.innerHTML = '';
-        if (!state.tasks.length) {
-          ul.innerHTML = '<li style="font-size:12px; color:#64748b;">No tasks added yet.</li>';
-          return;
-        }
-        state.tasks.forEach(function (t) {
-          var li = document.createElement('li');
-          li.className = 'task-item' + (t.done ? ' done' : '');
-
-          var left = document.createElement('label');
-          left.style.display = 'flex';
-          left.style.alignItems = 'center';
-          left.style.gap = '8px';
-          left.style.cursor = 'pointer';
-
-          var cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.checked = !!t.done;
-          cb.addEventListener('change', function () {
-            t.done = cb.checked;
-            saveStateSync('Saved · Task');
-            renderTasks();
+        var list = document.getElementById('taskList');
+        if (!tasks.length) { list.innerHTML = '<div style="font-size:12px;color:#64748b;">No tasks recorded.</div>'; return; }
+        list.innerHTML = tasks.map(function(t, idx) {
+          return '<div class="task-item"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;">' +
+            '<input type="checkbox" data-toggle="' + idx + '"' + (t.completed ? ' checked' : '') + ' />' +
+            '<span class="' + (t.completed ? 'task-done' : '') + '"><strong>' + esc(t.title) + '</strong><br><small style="color:#64748b;">' + esc(t.dateStr || 'General') + '</small></span>' +
+            '</label><button type="button" data-del="' + idx + '" style="padding:3px 7px;font-size:11px;">×</button></div>';
+        }).join('');
+        list.querySelectorAll('input[data-toggle]').forEach(function(cb) {
+          cb.addEventListener('change', function() {
+            var idx = Number(cb.getAttribute('data-toggle'));
+            tasks[idx].completed = !tasks[idx].completed; persist('Saved · Task'); renderTasks();
           });
-
-          var text = document.createElement('span');
-          text.textContent = t.title + (t.date ? ' · ' + t.date : '') + ' · ' + t.priority;
-
-          left.appendChild(cb);
-          left.appendChild(text);
-
-          var del = document.createElement('button');
-          del.type = 'button';
-          del.className = 'btn btn-danger';
-          del.style.minHeight = '28px';
-          del.style.padding = '3px 8px';
-          del.textContent = 'Delete';
-          del.addEventListener('click', function () {
-            state.tasks = state.tasks.filter(function (x) { return x.id !== t.id; });
-            saveStateSync('Saved · Task');
-            renderTasks();
+        });
+        list.querySelectorAll('button[data-del]').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            var idx = Number(btn.getAttribute('data-del'));
+            tasks.splice(idx, 1); persist('Saved · Task removed'); renderTasks();
           });
-
-          li.appendChild(left);
-          li.appendChild(del);
-          ul.appendChild(li);
         });
       }
-
-      // Initialize Month & Year dropdowns (2026–2028)
-      var mSel = document.getElementById('monthSelect');
-      MONTH_NAMES.forEach(function (name, idx) {
-        var opt = document.createElement('option');
-        opt.value = String(idx + 1);
-        opt.textContent = name;
-        mSel.appendChild(opt);
-      });
-      var ySel = document.getElementById('yearSelect');
-      for (var yr = MIN_YEAR; yr <= MAX_YEAR; yr++) {
-        var opt = document.createElement('option');
-        opt.value = String(yr);
-        opt.textContent = String(yr);
-        ySel.appendChild(opt);
-      }
-
-      mSel.addEventListener('change', function () {
-        currentYM = clampYM(currentYM.year, Number(mSel.value));
-        renderCalendar();
-      });
-      ySel.addEventListener('change', function () {
-        currentYM = clampYM(Number(ySel.value), currentYM.month);
-        renderCalendar();
-      });
-      document.getElementById('prevBtn').addEventListener('click', function () {
-        var total = currentYM.year * 12 + (currentYM.month - 1) - 1;
-        currentYM = clampYM(Math.floor(total / 12), (total % 12) + 1);
-        renderCalendar();
-      });
-      document.getElementById('nextBtn').addEventListener('click', function () {
-        var total = currentYM.year * 12 + (currentYM.month - 1) + 1;
-        currentYM = clampYM(Math.floor(total / 12), (total % 12) + 1);
-        renderCalendar();
-      });
-      document.getElementById('todayBtn').addEventListener('click', function () {
-        var n = new Date();
-        currentYM = clampYM(n.getFullYear(), n.getMonth() + 1);
-        renderCalendar();
-      });
-      document.getElementById('jumpStartBtn').addEventListener('click', function () {
-        currentYM = { year: 2026, month: 10 };
-        renderCalendar();
-      });
-      document.getElementById('resetMonthBtn').addEventListener('click', function () {
-        var prefix = currentYM.year + '-' + String(currentYM.month).padStart(2, '0');
-        Object.keys(state.entries).forEach(function (k) {
-          if (k.indexOf(prefix) === 0) delete state.entries[k];
-        });
-        saveStateSync('Saved · Reset');
-        renderCalendar();
-        renderInspector();
-      });
-
-      document.querySelectorAll('[data-set-status]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          if (selectedDate) setDayStatus(selectedDate, btn.getAttribute('data-set-status'));
-        });
-      });
-      document.getElementById('inspMinus').addEventListener('click', function () {
-        if (!selectedDate) return;
-        var curr = (state.entries[selectedDate] && state.entries[selectedDate].count) || 0;
-        setStaffCount(selectedDate, curr - 1);
-      });
-      document.getElementById('inspPlus').addEventListener('click', function () {
-        if (!selectedDate) return;
-        var curr = (state.entries[selectedDate] && state.entries[selectedDate].count) || 0;
-        setStaffCount(selectedDate, curr + 1);
-      });
-      document.getElementById('closeInspector').addEventListener('click', function () {
-        selectedDate = null;
-        renderInspector();
-      });
-
-      // Task Form
-      document.getElementById('taskForm').addEventListener('submit', function (e) {
+      document.getElementById('taskForm').addEventListener('submit', function(e) {
         e.preventDefault();
-        var titleInput = document.getElementById('taskTitle');
-        var title = titleInput.value.trim();
+        var title = document.getElementById('taskTitleInput').value.trim();
+        var dateStr = document.getElementById('taskDateInput').value;
         if (!title) return;
-        state.tasks.unshift({
-          id: 't_' + Date.now(),
-          title: title,
-          date: document.getElementById('taskDate').value,
-          priority: document.getElementById('taskPriority').value,
-          done: false
-        });
-        titleInput.value = '';
-        saveStateSync('Saved · Task');
-        renderTasks();
+        tasks.unshift({ title: title, dateStr: dateStr, completed: false });
+        document.getElementById('taskTitleInput').value = '';
+        persist('Saved · Task added'); renderTasks();
       });
 
-      // Always Save Before Exit
+      // Side Tab Toggle
+      var tabTasksBtn = document.getElementById('tabTasksBtn');
+      var tabEthBtn = document.getElementById('tabEthBtn');
+      var tasksPanel = document.getElementById('tasksPanel');
+      var ethPanel = document.getElementById('ethPanel');
+      tabTasksBtn.addEventListener('click', function() {
+        tabTasksBtn.classList.add('active'); tabEthBtn.classList.remove('active');
+        tasksPanel.style.display = 'block'; ethPanel.style.display = 'none';
+      });
+      tabEthBtn.addEventListener('click', function() {
+        tabEthBtn.classList.add('active'); tabTasksBtn.classList.remove('active');
+        tasksPanel.style.display = 'none'; ethPanel.style.display = 'block';
+      });
+
+      // Ethiopian Calendar (No PIN, Ethiopian holidays, Today highlight)
+      var ETH_OFFSET = 1723856;
+      function gregToJdn(y, m, d) {
+        var a = Math.floor((14 - m) / 12), yr = y + 4800 - a, mo = m + 12 * a - 3;
+        return d + Math.floor((153 * mo + 2) / 5) + 365 * yr + Math.floor(yr / 4) - Math.floor(yr / 100) + Math.floor(yr / 400) - 32045;
+      }
+      function jdnToGreg(jdn) {
+        var l = jdn + 68569, n = Math.floor((4 * l) / 146097), l1 = l - Math.floor((146097 * n + 3) / 4);
+        var i = Math.floor((4000 * (l1 + 1)) / 1461001), l2 = l1 - Math.floor((1461 * i) / 4) + 31;
+        var j = Math.floor((80 * l2) / 2447), day = l2 - Math.floor((2447 * j) / 80);
+        var l3 = Math.floor(j / 11), month = j + 2 - 12 * l3, year = 100 * (n - 49) + i + l3;
+        return { year: year, month: month, day: day };
+      }
+      function jdnToEth(jdn) {
+        var r = (((jdn - ETH_OFFSET) % 1461) + 1461) % 1461;
+        var n = (r % 365) + 365 * Math.floor(r / 1460);
+        return {
+          year: 4 * Math.floor((jdn - ETH_OFFSET) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460),
+          month: Math.floor(n / 30) + 1,
+          day: (n % 30) + 1
+        };
+      }
+      function ethToJdn(y, m, d) {
+        return ETH_OFFSET + 365 * y + Math.floor(y / 4) + 30 * (m - 1) + d - 1;
+      }
+      function isEthLeap(y) { return ((y % 4) + 4) % 4 === 3; }
+      function ethToGregIso(ey, em, ed) {
+        var g = jdnToGreg(ethToJdn(ey, em, ed));
+        return g.year + '-' + String(g.month).padStart(2, '0') + '-' + String(g.day).padStart(2, '0');
+      }
+      function orthoEasterIso(gy) {
+        var a = gy % 4, b = gy % 7, c = gy % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7;
+        var jm = Math.floor((d + e + 114) / 31), jd = ((d + e + 114) % 31) + 1;
+        return fmtIso(new Date(gy, jm - 1, jd + 13));
+      }
+      function getEthHoliday(ey, em, ed, gregIso) {
+        if (em === 1 && ed === 1) return 'Enkutatash (New Year)';
+        if (em === 1 && ed === 17) return 'Meskel (Finding of the True Cross)';
+        if (em === 4 && ed === (isEthLeap(ey - 1) ? 28 : 29)) return 'Genna (Ethiopian Christmas)';
+        if (em === 5 && ed === 11) return 'Timket (Epiphany)';
+        if (em === 6 && ed === 23) return 'Adwa Victory Day';
+        if (em === 8 && ed === 27) return "Patriots' Victory Day";
+        if (em === 9 && ed === 20) return 'Ginbot 20 (Downfall of Derg)';
+        if (em === 12 && ed === 13) return 'Buhe';
+        var gp = gregIso.split('-').map(Number);
+        if (gp[1] === 5 && gp[2] === 1) return "International Workers' Day";
+        var fasika = orthoEasterIso(gp[0]);
+        var fp = fasika.split('-').map(Number);
+        var siklet = fmtIso(new Date(fp[0], fp[1] - 1, fp[2] - 2));
+        if (gregIso === siklet) return 'Siklet (Ethiopian Good Friday)';
+        if (gregIso === fasika) return 'Fasika (Ethiopian Easter)';
+        if (SEED.islamicHolidays && SEED.islamicHolidays[gregIso]) return SEED.islamicHolidays[gregIso];
+        return null;
+      }
+
+      var nowParts = todayIso.split('-').map(Number);
+      var todayEth = jdnToEth(gregToJdn(nowParts[0], nowParts[1], nowParts[2]));
+      var ethYear = Math.min(2021, Math.max(2018, todayEth.year));
+      var ethMonth = todayEth.month;
+      var ethMonthSel = document.getElementById('ethMonthSelect');
+      var ethYearSel = document.getElementById('ethYearSelect');
+      ETH_MONTHS.forEach(function(m) {
+        var o = document.createElement('option'); o.value = String(m.n); o.textContent = m.en + ' (' + m.am + ')'; ethMonthSel.appendChild(o);
+      });
+      [2018, 2019, 2020, 2021].forEach(function(y) {
+        var o = document.createElement('option'); o.value = String(y); o.textContent = String(y); ethYearSel.appendChild(o);
+      });
+      document.getElementById('ethTodayStrip').innerHTML =
+        '<span>★ Today: ' + ETH_MONTHS[todayEth.month - 1].en + ' ' + todayEth.day + ', ' + todayEth.year + ' EC</span>' +
+        '<span>' + ETH_MONTHS[todayEth.month - 1].am + '</span>';
+
+      function renderEthCalendar() {
+        var meta = ETH_MONTHS[ethMonth - 1];
+        document.getElementById('ethTitle').textContent = meta.en + ' ' + ethYear + ' EC';
+        document.getElementById('ethSubTitle').textContent = meta.am + ' · 13-Month Ethiopian Calendar';
+        ethMonthSel.value = String(ethMonth);
+        ethYearSel.value = String(ethYear);
+        document.getElementById('ethPrevBtn').disabled = ethYear === 2018 && ethMonth === 1;
+        document.getElementById('ethNextBtn').disabled = ethYear === 2021 && ethMonth === 13;
+
+        var days = ethMonth === 13 ? (isEthLeap(ethYear) ? 6 : 5) : 30;
+        var firstGreg = ethToGregIso(ethYear, ethMonth, 1).split('-').map(Number);
+        var firstDow = new Date(firstGreg[0], firstGreg[1] - 1, firstGreg[2]).getDay();
+        var grid = document.getElementById('ethGrid');
+        var hols = [];
+        var html = ETH_WDS.map(function(w) {
+          return '<div class="eth-wd">' + w.en + '<small>' + w.gz + '</small></div>';
+        }).join('');
+        for (var i = 0; i < firstDow; i++) html += '<div class="eth-cell empty"></div>';
+        for (var d = 1; d <= days; d++) {
+          var gIso = ethToGregIso(ethYear, ethMonth, d);
+          var isToday = gIso === todayIso;
+          var hol = getEthHoliday(ethYear, ethMonth, d, gIso);
+          if (hol) hols.push({ day: d, name: hol });
+          var cls = 'eth-cell' + (isToday ? ' eth-today' : '') + (hol ? ' eth-holiday' : '');
+          html += '<div class="' + cls + '">' +
+            '<div class="cell-top"><span class="eth-day-num">' + d + '</span>' +
+            (isToday ? '<span class="tag tag-today">TODAY</span>' : (hol ? '<span>⚑</span>' : '')) +
+            '</div>' + (hol ? '<div class="eth-hol-text">' + esc(hol) + '</div>' : '') +
+            '</div>';
+        }
+        grid.innerHTML = html;
+
+        var holList = document.getElementById('ethHolList');
+        if (!hols.length) {
+          holList.innerHTML = '<div style="color:#64748b;">No major Ethiopian holidays in ' + meta.en + ' ' + ethYear + ' EC.</div>';
+        } else {
+          holList.innerHTML = '<strong>Ethiopian Holidays</strong>' + hols.map(function(h) {
+            return '<div class="eth-hol-row"><span>' + esc(h.name) + '</span><strong>' + meta.en + ' ' + h.day + '</strong></div>';
+          }).join('');
+        }
+      }
+      document.getElementById('ethPrevBtn').addEventListener('click', function() {
+        if (ethMonth > 1) ethMonth--; else if (ethYear > 2018) { ethYear--; ethMonth = 13; }
+        renderEthCalendar();
+      });
+      document.getElementById('ethNextBtn').addEventListener('click', function() {
+        if (ethMonth < 13) ethMonth++; else if (ethYear < 2021) { ethYear++; ethMonth = 1; }
+        renderEthCalendar();
+      });
+      document.getElementById('ethTodayBtn').addEventListener('click', function() {
+        ethYear = Math.min(2021, Math.max(2018, todayEth.year)); ethMonth = todayEth.month; renderEthCalendar();
+      });
+      ethMonthSel.addEventListener('change', function() { ethMonth = Number(ethMonthSel.value); renderEthCalendar(); });
+      ethYearSel.addEventListener('change', function() { ethYear = Number(ethYearSel.value); renderEthCalendar(); });
+
       function flushBeforeExit() {
         Object.keys(holdTimers).forEach(clearHold);
-        Object.keys(tapTimers).forEach(function (iso) {
-          clearTimeout(tapTimers[iso]);
-          delete tapTimers[iso];
+        Object.keys(tapTimers).forEach(function(iso) { clearTimeout(tapTimers[iso]); delete tapTimers[iso]; });
+        Object.keys(pendingCommits).forEach(function(iso) {
+          updateEntry(iso, { status: pendingCommits[iso] }); delete pendingCommits[iso]; tapCounts[iso] = 0;
         });
-        Object.keys(pendingCommits).forEach(function (iso) {
-          var target = pendingCommits[iso];
-          delete pendingCommits[iso];
-          tapCounts[iso] = 0;
-          var prev = state.entries[iso] || { count: 0 };
-          state.entries[iso] = { status: target, count: prev.count || 0 };
-        });
-        saveStateSync();
+        persist('Saved');
       }
       window.addEventListener('pagehide', flushBeforeExit);
       window.addEventListener('beforeunload', flushBeforeExit);
-      document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'hidden') flushBeforeExit();
-      });
+      document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') flushBeforeExit(); });
 
       renderCalendar();
       renderTasks();
+      renderEthCalendar();
     })();
   </script>
 </body>
