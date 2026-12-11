@@ -404,6 +404,20 @@
       var entries = Object.assign({}, SEED.entriesByDate || {}, (savedState && savedState.entries) || {});
       var tasks = (savedState && Array.isArray(savedState.tasks)) ? savedState.tasks : (SEED.tasks || []);
 
+      // Add the seed tasks once to browsers that already have saved data.
+      (function addSeedTasksOnce() {
+        var FLAG = 'rostersync_seed_tasks_v1';
+        try {
+          if (localStorage.getItem(FLAG)) return;
+          (SEED.tasks || []).forEach(function (seed) {
+            var exists = tasks.some(function (t) { return t.title === seed.title; });
+            if (!exists) tasks.push({ title: seed.title, dateStr: seed.dateStr || '', completed: !!seed.completed });
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: entries, tasks: tasks }));
+          localStorage.setItem(FLAG, '1');
+        } catch (e) {}
+      })();
+
       function persist(msg) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: entries, tasks: tasks })); } catch (e) {}
         document.getElementById('saveStatus').textContent = msg || 'Saved';
