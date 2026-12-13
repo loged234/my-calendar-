@@ -522,7 +522,7 @@
               td.innerHTML =
                 '<div class="cell-top"><strong>' + dt.getDate() + '</strong>' + badge + '</div>' +
                 '<div class="state">' + lbl + '</div>' +
-                '<div class="staff">' + cnt + ' working</div>' +
+                (cnt > 0 ? '<div class="staff">' + cnt + ' working</div>' : '') +
                 (hol ? '<div class="holiday">⚑ ' + esc(hol) + '</div>' : '') +
                 (note ? '<div class="note">' + esc(note) + '</div>' : '');
 
