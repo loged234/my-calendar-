@@ -429,6 +429,12 @@
       function esc(s) {
         return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
       }
+      // Escapes text, then turns any http(s) URL in it into a clickable link.
+      function escWithLinks(s) {
+        return esc(s).replace(/https?:\/\/[^\s]+/g, function (url) {
+          return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:#2563eb;text-decoration:underline;word-break:break-all;">' + url + '</a>';
+        });
+      }
 
       var todayIso = fmtIso(new Date());
       var activeYear = SEED.initialYear || 2026;
@@ -625,7 +631,7 @@
         list.innerHTML = tasks.map(function(t, idx) {
           return '<div class="task-item"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;">' +
             '<input type="checkbox" data-toggle="' + idx + '"' + (t.completed ? ' checked' : '') + ' />' +
-            '<span class="' + (t.completed ? 'task-done' : '') + '"><strong>' + esc(t.title) + '</strong><br><small style="color:#64748b;">' + esc(t.dateStr || 'General') + '</small></span>' +
+            '<span class="' + (t.completed ? 'task-done' : '') + '"><strong>' + escWithLinks(t.title) + '</strong><br><small style="color:#64748b;">' + esc(t.dateStr || 'General') + '</small></span>' +
             '</label><button type="button" data-del="' + idx + '" style="padding:3px 7px;font-size:11px;">×</button></div>';
         }).join('');
         list.querySelectorAll('input[data-toggle]').forEach(function(cb) {
