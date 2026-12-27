@@ -166,6 +166,8 @@
   td.out-month { opacity: 0.56; }
   td.today-cell { outline: 2px solid #0f172a; outline-offset: -2px; }
   td.selected-cell { outline: 2px dashed #4338ca; outline-offset: -4px; }
+  td[data-date]:hover { filter: brightness(0.95); }
+  td[data-date]:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; }
   .cell-top { display: flex; justify-content: space-between; align-items: center; gap: 2px; }
   .tag { font-size: 8px; font-weight: 700; padding: 1px 4px; border-radius: 2px; }
   .tag-today { background: #0f172a; color: #fff; }
@@ -303,9 +305,10 @@
       </div>
 
       <div class="legend">
-        <span><span class="swatch" style="background:#e60039;"></span>Rest (1× / Hold · Weekends default)</span>
-        <span><span class="swatch" style="background:#e2ff70;border:1px solid #84cc16;"></span>Day (2× / Hold)</span>
-        <span><span class="swatch" style="background:#bae6fd;border:1px solid #38bdf8;"></span>HD (3× / Hold)</span>
+        <span><span class="swatch" style="background:#e60039;"></span>Rest (weekends default)</span>
+        <span><span class="swatch" style="background:#e2ff70;border:1px solid #84cc16;"></span>Day</span>
+        <span><span class="swatch" style="background:#bae6fd;border:1px solid #38bdf8;"></span>HD</span>
+        <span style="color:#64748b;">Tap a day to cycle Rest → Day → HD</span>
       </div>
 
       <div class="table-scroll">
@@ -422,8 +425,13 @@
       })();
 
       function persist(msg) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: entries, tasks: tasks })); } catch (e) {}
-        document.getElementById('saveStatus').textContent = msg || 'Saved';
+        var status = document.getElementById('saveStatus');
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: entries, tasks: tasks }));
+          status.textContent = msg || 'Saved';
+        } catch (e) {
+          status.textContent = 'Not saved: browser storage unavailable';
+        }
       }
 
       function fmtIso(d) {
@@ -486,11 +494,6 @@
         persist('Saved · ' + entries[iso].status.toUpperCase());
       }
 
-      var tapCounts = {}, tapTimers = {}, pendingCommits = {}, holdTimers = {}, holdIntervals = {}, holdFired = {}, startPos = {}, moved = {};
-      function clearHold(iso) {
-        if (holdTimers[iso]) { clearTimeout(holdTimers[iso]); delete holdTimers[iso]; }
-        if (holdIntervals[iso]) { clearInterval(holdIntervals[iso]); delete holdIntervals[iso]; }
-      }
       function nextCycle(curr) {
         var i = CYCLE.indexOf(curr);
         return i === -1 ? 'rest' : CYCLE[(i + 1) % CYCLE.length];
@@ -535,48 +538,8 @@
                 (hol ? '<div class="holiday">⚑ ' + esc(hol) + '</div>' : '') +
                 (note ? '<div class="note">' + esc(note) + '</div>' : '');
 
-              td.addEventListener('contextmenu', function(e) { e.preventDefault(); });
-              td.addEventListener('pointerdown', function(e) {
-                if (e.pointerType === 'mouse' && e.button !== 0) return;
-                selectedIso = iso;
-                clearHold(iso); holdFired[iso] = false; moved[iso] = false;
-                startPos[iso] = { x: e.clientX, y: e.clientY };
-                holdTimers[iso] = setTimeout(function() {
-                  delete holdTimers[iso];
-                  if (moved[iso]) return;
-                  if (tapTimers[iso]) { clearTimeout(tapTimers[iso]); delete tapTimers[iso]; }
-                  delete pendingCommits[iso]; tapCounts[iso] = 0; holdFired[iso] = true;
-                  var cur = nextCycle(getStatus(iso));
-                  updateEntry(iso, { status: cur }); renderCalendar();
-                  holdIntervals[iso] = setInterval(function() {
-                    cur = nextCycle(cur); updateEntry(iso, { status: cur }); renderCalendar();
-                  }, 550);
-                }, 380);
-              });
-              td.addEventListener('pointermove', function(e) {
-                var s = startPos[iso]; if (!s) return;
-                if (Math.abs(e.clientX - s.x) > 12 || Math.abs(e.clientY - s.y) > 12) { moved[iso] = true; clearHold(iso); }
-              });
-              td.addEventListener('pointercancel', function() { clearHold(iso); holdFired[iso] = false; });
-              td.addEventListener('pointerleave', function() { clearHold(iso); });
-              td.addEventListener('pointerup', function(e) {
-                if (e.pointerType === 'mouse' && e.button !== 0) return;
-                clearHold(iso);
-                if (holdFired[iso]) { holdFired[iso] = false; return; }
-                if (moved[iso]) { moved[iso] = false; return; }
-                var c = (tapCounts[iso] || 0) + 1; tapCounts[iso] = c;
-                if (tapTimers[iso]) { clearTimeout(tapTimers[iso]); delete tapTimers[iso]; }
-                if (c >= 3) {
-                  tapCounts[iso] = 0; delete pendingCommits[iso];
-                  updateEntry(iso, { status: 'hd' }); renderCalendar(); return;
-                }
-                var target = c === 2 ? 'work' : 'rest';
-                pendingCommits[iso] = target;
-                tapTimers[iso] = setTimeout(function() {
-                  delete tapTimers[iso]; delete pendingCommits[iso]; tapCounts[iso] = 0;
-                  updateEntry(iso, { status: target }); renderCalendar();
-                }, 300);
-              });
+              td.tabIndex = 0;
+              td.setAttribute('aria-label', iso + ': ' + lbl);
 
               tr.appendChild(td);
             })();
@@ -591,6 +554,29 @@
         syncNavHeight();
       }
 
+      // Each tap/click on a day cycles it: Rest -> Day -> HD -> Rest.
+      // One delegated listener on the table body, so it survives re-rendering.
+      var calBody = document.getElementById('calBody');
+      function cycleDay(iso) {
+        selectedIso = iso;
+        updateEntry(iso, { status: nextCycle(getStatus(iso)) });
+        renderCalendar();
+      }
+      calBody.addEventListener('click', function (e) {
+        var td = e.target.closest('td[data-date]');
+        if (td) cycleDay(td.getAttribute('data-date'));
+      });
+      calBody.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var td = e.target.closest('td[data-date]');
+        if (!td) return;
+        e.preventDefault();
+        var iso = td.getAttribute('data-date');
+        cycleDay(iso);
+        var again = calBody.querySelector('td[data-date="' + iso + '"]');
+        if (again) again.focus();
+      });
+
       function shiftMon(delta) {
         var tot = activeYear * 12 + (activeMonth - 1) + delta;
         var ny = Math.floor(tot / 12), nm = (tot % 12) + 1;
@@ -603,16 +589,22 @@
       monthSel.addEventListener('change', function() { activeMonth = Number(monthSel.value); renderCalendar(); });
       yearSel.addEventListener('change', function() { activeYear = Number(yearSel.value); renderCalendar(); });
       document.getElementById('todayBtn').addEventListener('click', function() {
-        var now = new Date();
-        activeYear = Math.min(MAX_YEAR, Math.max(MIN_YEAR, now.getFullYear()));
-        activeMonth = now.getFullYear() >= MIN_YEAR && now.getFullYear() <= MAX_YEAR ? now.getMonth() + 1 : 10;
-        selectedIso = todayIso >= '2026-01-01' && todayIso <= '2028-12-31' ? todayIso : WORK_START_DATE;
+        todayIso = fmtIso(new Date());
+        if (todayIso >= '2026-01-01' && todayIso <= '2028-12-31') {
+          activeYear = Number(todayIso.slice(0, 4));
+          activeMonth = Number(todayIso.slice(5, 7));
+          selectedIso = todayIso;
+        } else {
+          activeYear = 2026; activeMonth = 10; selectedIso = WORK_START_DATE;
+        }
         renderCalendar();
       });
       document.getElementById('startBtn').addEventListener('click', function() {
         activeYear = 2026; activeMonth = 10; selectedIso = WORK_START_DATE; renderCalendar();
       });
       document.getElementById('resetMonthBtn').addEventListener('click', function() {
+        var monthName = MONTH_NAMES[activeMonth - 1] + ' ' + activeYear;
+        if (!confirm('Clear all saved days and notes for ' + monthName + '?')) return;
         var prefix = activeYear + '-' + String(activeMonth).padStart(2, '0');
         Object.keys(entries).forEach(function(k) { if (k.indexOf(prefix) === 0) delete entries[k]; });
         persist('Saved · Month reset'); renderCalendar();
@@ -799,18 +791,6 @@
       });
       ethMonthSel.addEventListener('change', function() { ethMonth = Number(ethMonthSel.value); renderEthCalendar(); });
       ethYearSel.addEventListener('change', function() { ethYear = Number(ethYearSel.value); renderEthCalendar(); });
-
-      function flushBeforeExit() {
-        Object.keys(holdTimers).forEach(clearHold);
-        Object.keys(tapTimers).forEach(function(iso) { clearTimeout(tapTimers[iso]); delete tapTimers[iso]; });
-        Object.keys(pendingCommits).forEach(function(iso) {
-          updateEntry(iso, { status: pendingCommits[iso] }); delete pendingCommits[iso]; tapCounts[iso] = 0;
-        });
-        persist('Saved');
-      }
-      window.addEventListener('pagehide', flushBeforeExit);
-      window.addEventListener('beforeunload', flushBeforeExit);
-      document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') flushBeforeExit(); });
 
       renderCalendar();
       renderTasks();

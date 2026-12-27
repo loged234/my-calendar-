@@ -1,6 +1,6 @@
 // Service worker: makes the app installable and lets it open offline.
 // Bump CACHE_VERSION whenever you change any cached file, so users get the update.
-const CACHE_VERSION = 'rostersync-v1';
+const CACHE_VERSION = 'rostersync-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
