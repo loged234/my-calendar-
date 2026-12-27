@@ -421,6 +421,20 @@
       var entries = Object.assign({}, SEED.entriesByDate || {}, (savedState && savedState.entries) || {});
       var tasks = (savedState && Array.isArray(savedState.tasks)) ? savedState.tasks : (SEED.tasks || []);
 
+      // One-time: apply the seeded day statuses (requested rest/work days) to
+      // browsers that already saved data, which would otherwise keep old values.
+      (function applySeedDaysOnce() {
+        var FLAG = 'rostersync_seed_days_v1';
+        try {
+          if (localStorage.getItem(FLAG)) return;
+          Object.keys(SEED.entriesByDate || {}).forEach(function (iso) {
+            entries[iso] = SEED.entriesByDate[iso];
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: entries, tasks: tasks }));
+          localStorage.setItem(FLAG, '1');
+        } catch (e) {}
+      })();
+
       // Add the seed tasks once to browsers that already have saved data.
       (function addSeedTasksOnce() {
         var FLAG = 'rostersync_seed_tasks_v1';
